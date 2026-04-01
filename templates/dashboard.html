@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Risk Intelligence</title>
+
+    <!-- Fonts: Fira Code & Fira Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=static_version) }}">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+
+<body>
+
+    <!-- Vibrant Glassmorphism backgrounds -->
+    <div class="glow blob-blue"></div>
+    <div class="glow-2 blob-orange"></div>
+    <div class="scroll-progress" id="scrollProgress"></div>
+
+    <!-- Mobile Hamburger -->
+    <button class="hamburger" id="hamburgerBtn" aria-label="Toggle menu">
+        <i data-lucide="menu"></i>
+    </button>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <div class="layout">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="brand">
+                <i data-lucide="layout-dashboard"></i>
+                <span>Faculty AI</span>
+            </div>
+
+            <nav class="nav-menu">
+                <a class="nav-item active" href="#section-home">
+                    <i data-lucide="home"></i><span>Home</span>
+                </a>
+
+                <a class="nav-item" href="#section-dashboard">
+                    <i data-lucide="pie-chart"></i><span>Dashboard</span>
+                </a>
+
+                <a class="nav-item" href="#section-sql">
+                    <i data-lucide="database"></i><span>SQL Query Chatbot</span>
+                </a>
+
+                <a class="nav-item" href="#section-predict">
+                    <i data-lucide="brain"></i><span>Backlog Predictor</span>
+                </a>
+
+                <a class="nav-item" href="#section-simulate">
+                    <i data-lucide="flask-conical"></i><span>What-If Simulator</span>
+                </a>
+
+                <a class="nav-item" href="#section-students">
+                    <i data-lucide="users"></i><span>Student Details</span>
+                </a>
+            </nav>
+
+            <div class="theme-toggle" id="themeToggle" title="Toggle Light/Dark Mode">
+                <i data-lucide="moon" id="themeIcon"></i>
+                <span id="themeLabel">Dark Mode</span>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main">
+
+            <!-- SECTION: HOME -->
+            <div id="section-home" class="scroll-section">
+                <div class="header reveal">
+                    <h1>Academic Risk Intelligence</h1>
+                    <p>Real-time analytics for student performance and attendance.</p>
+                    <button id="goSimBtn" class="sql-run-btn" style="margin-top: 1rem;">
+                        Open What-If Simulator
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="cards-grid reveal-stagger">
+                <div class="card icon-blue reveal">
+                    <div class="card-icon-wrap icon-blue"><i data-lucide="users"></i></div>
+                    <h4>Total Students</h4>
+                    <h2 id="totalStudents">...</h2>
+                    <div class="kpi-bullet"><div class="kpi-fill" id="totalFill" style="width: 100%; background: var(--secondary);"></div></div>
+                </div>
+
+                <div class="card icon-green reveal">
+                    <div class="card-icon-wrap icon-green"><i data-lucide="check-circle"></i></div>
+                    <h4>Low Risk</h4>
+                    <h2 id="lowPercent" style="color: var(--risk-low)">...</h2>
+                    <div class="kpi-bullet" aria-label="Low Risk Progress"><div class="kpi-fill" id="lowFill" style="width: 0%; background: var(--risk-low);"></div></div>
+                </div>
+
+                <div class="card icon-yellow reveal">
+                    <div class="card-icon-wrap icon-yellow"><i data-lucide="alert-triangle"></i></div>
+                    <h4>Moderate Risk</h4>
+                    <h2 id="moderatePercent" style="color: var(--risk-mod)">...</h2>
+                    <div class="kpi-bullet" aria-label="Moderate Risk Progress"><div class="kpi-fill" id="modFill" style="width: 0%; background: var(--risk-mod);"></div></div>
+                </div>
+
+                <div class="card icon-red reveal">
+                    <div class="card-icon-wrap icon-red"><i data-lucide="alert-octagon"></i></div>
+                    <h4>High Risk</h4>
+                    <h2 id="highPercent" style="color: var(--risk-high)">...</h2>
+                    <div class="kpi-bullet" aria-label="High Risk Progress"><div class="kpi-fill" id="highFill" style="width: 0%; background: var(--risk-high);"></div></div>
+                </div>
+            </div>
+
+            <!-- SECTION: DASHBOARD (Charts + AI Insight) -->
+            <div id="section-dashboard" class="scroll-section">
+                <h2 class="reveal" style="margin-bottom: 1.5rem; font-weight: 600;">Dashboard</h2>
+                <div class="charts-container">
+                    <div class="chart-card reveal reveal-left">
+                        <div class="chart-header">
+                            <span class="chart-title">Risk Distribution</span>
+                            <i data-lucide="bar-chart-horizontal" style="color: var(--text-muted)"></i>
+                        </div>
+                        <div style="position: relative; height: 380px; width: 100%;">
+                            <canvas id="riskPie"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card reveal reveal-right">
+                        <div class="chart-header">
+                            <span class="chart-title">Risk Count Comparison</span>
+                            <i data-lucide="bar-chart-2" style="color: var(--text-muted)"></i>
+                        </div>
+                        <div style="position: relative; height: 380px; width: 100%;">
+                            <canvas id="riskBar"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Department Semester Analytics -->
+                <div class="chart-card reveal reveal-scale" style="margin-bottom: 2rem;">
+                    <div class="chart-header">
+                        <span class="chart-title"><i data-lucide="line-chart"
+                                style="color: var(--primary); margin-right: 8px;"></i>Department Semester Analytics</span>
+                        <i data-lucide="building-2" style="color: var(--text-muted)"></i>
+                    </div>
+
+                    <div class="dept-selector" id="deptSelector">
+                        <span class="dept-loading" id="deptLoading">Loading departments...</span>
+                    </div>
+
+                    <canvas id="deptLineChart" height="90"></canvas>
+                </div>
+
+                <div class="insight-section reveal">
+                    <div class="insight-icon"><i data-lucide="bot"></i></div>
+                    <div class="insight-content">
+                        <h3>AI Faculty Recommendation</h3>
+                        <p id="aiInsight">Analyzing academic health data...</p>
+                    </div>
+                </div>
+            </div>
+            <!-- SECTION: SQL QUERY CHATBOT -->
+            <div id="section-sql" class="scroll-section">
+                <div class="sql-card reveal reveal-scale">
+
+                    <h3 style="margin-bottom:20px;"><i data-lucide="database"
+                            style="color: var(--primary); margin-right: 8px;"></i>SQL Query Chatbot</h3>
+
+                    <div style="display:flex; gap:10px;">
+                        <input type="text" id="sqlInput" class="sql-input" placeholder="Ask a database question...">
+
+                        <button id="sqlRunBtn" onclick="runQuery()" class="sql-run-btn">
+                            Run
+                        </button>
+                    </div>
+
+                    <div id="sqlOutput" class="sql-output">
+                        <em style="color: var(--text-muted);">Results will appear here...</em>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION: BACKLOG PREDICTOR -->
+            <div id="section-predict" class="scroll-section">
+                <h2 style="margin-bottom: 1.5rem; font-weight: 600;">
+                    <i data-lucide="brain" style="color: var(--primary); margin-right: 8px; vertical-align: middle;"></i>Backlog Predictor
+                </h2>
+                <p style="color: var(--text-muted); margin-bottom: 1.5rem;">AI-powered prediction of students likely to
+                    get backlogs next semester based on GPA trends, CGPA, failed subjects, and arrear history.
+                </p>
+
+                <div class="predict-summary reveal-stagger" id="predictSummary">
+                    <div class="predict-stat-card predict-stat-high reveal">
+                        <i data-lucide="alert-triangle"></i>
+                        <div>
+                            <span class="predict-stat-value" id="predictHigh">...</span>
+                            <span class="predict-stat-label">High Risk</span>
+                        </div>
+                    </div>
+                    <div class="predict-stat-card predict-stat-mod reveal">
+                        <i data-lucide="alert-circle"></i>
+                        <div>
+                            <span class="predict-stat-value" id="predictMod">...</span>
+                            <span class="predict-stat-label">Moderate Risk</span>
+                        </div>
+                    </div>
+                    <div class="predict-stat-card predict-stat-low reveal">
+                        <i data-lucide="shield-check"></i>
+                        <div>
+                            <span class="predict-stat-value" id="predictLow">...</span>
+                            <span class="predict-stat-label">Low Risk</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-card reveal">
+                    <div class="chart-header">
+                        <span class="chart-title">Predicted Backlog Students</span>
+                        <i data-lucide="file-warning" style="color: var(--text-muted)"></i>
+                    </div>
+
+                    <div class="controls-row">
+                        <input type="text" id="predictSearch" class="search-input" placeholder="Search student name...">
+                        <select id="predictFilter" class="filter-select">
+                            <option value="All">All Risks</option>
+                            <option value="High">High Risk</option>
+                            <option value="Moderate">Moderate Risk</option>
+                            <option value="Low">Low Risk</option>
+                        </select>
+                    </div>
+
+                    <div class="table-container" style="max-height: 500px; overflow-y: auto;">
+                        <table class="student-table">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Department</th>
+                                    <th>GPA</th>
+                                    <th>CGPA</th>
+                                    <th>Arrears</th>
+                                    <th>Weak Subjects</th>
+                                    <th>Backlog Probability</th>
+                                    <th>Risk</th>
+                                </tr>
+                            </thead>
+                            <tbody id="predictTable">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION: WHAT-IF SIMULATOR -->
+            <div id="section-simulate" class="scroll-section">
+                <h2 style="margin-bottom: 1.5rem; font-weight: 600;">
+                    <i data-lucide="flask-conical" style="color: var(--primary); margin-right: 8px; vertical-align: middle;"></i>What-If Simulator
+                </h2>
+                <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
+                    Simulate GPA, attendance, and arrear changes to estimate risk movement before interventions.
+                </p>
+
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <span class="chart-title">Scenario Builder</span>
+                        <i data-lucide="sparkles" style="color: var(--text-muted)"></i>
+                    </div>
+
+                    <div class="sim-grid">
+                        <div class="sim-field">
+                            <label for="simStudent">Student</label>
+                            <select id="simStudent" class="filter-select"></select>
+                        </div>
+
+                        <div class="sim-field">
+                            <label for="simGpa">GPA Change <span id="simGpaVal">+0.0</span></label>
+                            <input id="simGpa" type="range" min="-2" max="2" step="0.1" value="0" class="sim-slider">
+                        </div>
+
+                        <div class="sim-field">
+                            <label for="simAttendance">Attendance Change <span id="simAttendanceVal">+0%</span></label>
+                            <input id="simAttendance" type="range" min="-30" max="30" step="1" value="0" class="sim-slider">
+                        </div>
+
+                        <div class="sim-field">
+                            <label for="simFailures">Arrear Change <span id="simFailuresVal">+0</span></label>
+                            <input id="simFailures" type="range" min="-5" max="5" step="1" value="0" class="sim-slider">
+                        </div>
+                    </div>
+
+                    <button id="runSimulationBtn" class="sql-run-btn sim-run-btn">Run Simulation</button>
+
+                    <div id="simResult" class="sim-result">
+                        <em style="color: var(--text-muted);">Select a student and run a scenario.</em>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION: STUDENT DETAILS -->
+            <div id="section-students" class="scroll-section">
+                <h2 style="margin-bottom: 1.5rem; font-weight: 600;">Student Details</h2>
+
+                <div class="chart-card reveal">
+                    <div class="chart-header">
+                        <span class="chart-title">Student Risk Monitor</span>
+                        <i data-lucide="table" style="color: var(--text-muted)"></i>
+                    </div>
+
+                    <div class="controls-row">
+                        <input type="text" id="searchInput" class="search-input"
+                            placeholder="Search by student name...">
+
+                        <select id="riskFilter" class="filter-select">
+                            <option value="All">All Risk Levels</option>
+                            <option value="Low">Low Risk</option>
+                            <option value="Moderate">Moderate Risk</option>
+                            <option value="High">High Risk</option>
+                        </select>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="student-table">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Department</th>
+                                    <th>Semester</th>
+                                    <th>Trend</th>
+                                    <th>Category</th>
+                                </tr>
+                            </thead>
+                            <tbody id="studentTable">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Student Profile Modal -->
+    <div class="modal-overlay" id="studentModal">
+        <div class="modal-container">
+            <button class="modal-close" id="modalClose">&times;</button>
+
+            <div class="modal-header">
+                
+                <div class="modal-avatar" id="modalAvatar">?</div>
+                <div class="modal-info">
+                    <h2 id="modalName">Student Name</h2>
+                    <div class="modal-meta">
+                        <span id="modalDept"><i data-lucide="building-2"></i> <span class="d-txt">Department</span></span>
+                        <span id="modalYear"><i data-lucide="calendar"></i> <span class="d-txt">Year</span></span>
+                        <span id="modalRegNo"><i data-lucide="hash"></i> <span class="d-txt">Reg No</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-charts-grid">
+                <div class="modal-chart-card">
+                    <h4><i data-lucide="line-chart"></i> GPA Trend</h4>
+                    <canvas id="modalGpaChart"></canvas>
+                </div>
+                <div class="modal-chart-card">
+                    <h4><i data-lucide="bar-chart-2"></i> Grade Distribution</h4>
+                    <canvas id="modalAttChart"></canvas>
+                </div>
+                <div class="modal-chart-card">
+                    <h4><i data-lucide="hexagon"></i> Subject Performance</h4>
+                    <canvas id="modalRadarChart"></canvas>
+                </div>
+                <div class="modal-chart-card">
+                    <h4><i data-lucide="activity"></i> Credit Points</h4>
+                    <canvas id="modalEngChart"></canvas>
+                </div>
+            </div>
+
+            <div class="heatmap-section" id="modalHeatmap">
+                <h4><i data-lucide="flame"></i> Subject Performance Heatmap</h4>
+                <div id="heatmapContent">Loading heatmap...</div>
+            </div>
+
+            <div class="modal-ai-box" id="modalAiBox">
+                <div class="modal-ai-header">
+                    <i data-lucide="bot"></i>
+                    <h4>AI Recommendation</h4>
+                </div>
+                <p id="modalAiText">Loading recommendation...</p>
+            </div>
+        </div>
+    </div>
+
+    <button class="back-to-top" id="backToTop" aria-label="Back to top">
+        <i data-lucide="arrow-up"></i>
+    </button>
+    <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js', v=static_version) }}"></script>
+</body>
+
+</html>
