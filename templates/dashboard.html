@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -29,67 +30,97 @@
     <div class="scroll-progress" id="scrollProgress"></div>
 
     <!-- Mobile Hamburger -->
+
+    <!-- Mobile Hamburger -->
     <button class="hamburger" id="hamburgerBtn" aria-label="Toggle menu">
         <i data-lucide="menu"></i>
     </button>
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     <div class="layout">
-        <!-- Sidebar -->
-        <aside class="sidebar" id="sidebar">
+        <!-- Topbar -->
+        <header class="topbar" id="topbar">
             <div class="brand">
                 <i data-lucide="layout-dashboard"></i>
                 <span>Faculty AI</span>
             </div>
 
             <nav class="nav-menu">
-                <a class="nav-item active" href="#section-home">
+                <a class="nav-item active" data-target="section-home">
                     <i data-lucide="home"></i><span>Home</span>
                 </a>
-
-                <a class="nav-item" href="#section-dashboard">
+                <a class="nav-item" data-target="section-dashboard">
                     <i data-lucide="pie-chart"></i><span>Dashboard</span>
                 </a>
-
-                <a class="nav-item" href="#section-sql">
+                <a class="nav-item" data-target="section-sql">
                     <i data-lucide="database"></i><span>SQL Query Chatbot</span>
                 </a>
-
-                <a class="nav-item" href="#section-predict">
+                <a class="nav-item" data-target="section-predict">
                     <i data-lucide="brain"></i><span>Backlog Predictor</span>
                 </a>
-
-                <a class="nav-item" href="#section-simulate">
+                <a class="nav-item" data-target="section-simulate">
                     <i data-lucide="flask-conical"></i><span>What-If Simulator</span>
                 </a>
-
-                <a class="nav-item" href="#section-students">
+                <a class="nav-item" data-target="section-students">
                     <i data-lucide="users"></i><span>Student Details</span>
                 </a>
+                <a class="nav-item" data-target="section-upload">
+                    <i data-lucide="upload"></i><span>Upload</span>
+                </a>
+                {% if is_admin %}
+                <a class="nav-item" data-target="section-admin">
+                    <i data-lucide="settings"></i><span>Admin</span>
+                </a>
+                {% endif %}
             </nav>
 
-            <div class="theme-toggle" id="themeToggle" title="Toggle Light/Dark Mode">
-                <i data-lucide="moon" id="themeIcon"></i>
-                <span id="themeLabel">Dark Mode</span>
+            <div class="topbar-right">
+                <div class="faculty-session">
+                    <div class="faculty-meta">
+                        <p class="faculty-name">{{ faculty_name }}</p>
+                        <p class="faculty-class">{{ class_name }}</p>
+                    </div>
+                    <form action="{{ url_for('logout') }}" method="post" style="margin: 0; display: flex;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="logout-btn" title="Logout">
+                            <i data-lucide="log-out"></i>
+                        </button>
+                    </form>
+                </div>
+                <div class="theme-toggle" id="themeToggle" title="Toggle Light/Dark Mode">
+                    <i data-lucide="moon" id="themeIcon"></i>
+                </div>
             </div>
-        </aside>
+        </header>
 
         <!-- Main Content -->
         <main class="main">
 
             <!-- SECTION: HOME -->
-            <div id="section-home" class="scroll-section">
-                <div class="header reveal">
-                    <h1>Academic Risk Intelligence</h1>
-                    <p>Real-time analytics for student performance and attendance.</p>
-                    <button id="goSimBtn" class="sql-run-btn" style="margin-top: 1rem;">
-                        Open What-If Simulator
-                    </button>
+            <div id="section-home" class="panel panel-active">
+                <div class="home-hero reveal">
+                    <p class="home-eyebrow">Faculty Intelligence Platform</p>
+                    <h1 class="home-title">
+                        Academic Risk<br>Intelligence
+                    </h1>
+                    <p class="home-subtitle">
+                        Real-time performance analytics, risk insights, and intervention tools for your class.
+                    </p>
+                    <div class="home-actions">
+                        <button class="home-nav-btn primary" data-target="section-dashboard">Open Dashboard</button>
+                        <button class="home-nav-btn" data-target="section-sql">SQL Chatbot</button>
+                        <button class="home-nav-btn" data-target="section-predict">Backlog Predictor</button>
+                        <button class="home-nav-btn" data-target="section-simulate">What-If Simulator</button>
+                        <button class="home-nav-btn" data-target="section-students">Student Details</button>
+                        {% if is_admin %}
+                        <button class="home-nav-btn" data-target="section-admin">Admin Panel</button>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
 
             <!-- KPI Cards -->
-            <div class="cards-grid reveal-stagger">
+            <div id="section-kpis" class="cards-grid reveal-stagger">
                 <div class="card icon-blue reveal">
                     <div class="card-icon-wrap icon-blue"><i data-lucide="users"></i></div>
                     <h4>Total Students</h4>
@@ -120,7 +151,7 @@
             </div>
 
             <!-- SECTION: DASHBOARD (Charts + AI Insight) -->
-            <div id="section-dashboard" class="scroll-section">
+            <div id="section-dashboard" class="panel">
                 <h2 class="reveal" style="margin-bottom: 1.5rem; font-weight: 600;">Dashboard</h2>
                 <div class="charts-container">
                     <div class="chart-card reveal reveal-left">
@@ -167,7 +198,7 @@
                 </div>
             </div>
             <!-- SECTION: SQL QUERY CHATBOT -->
-            <div id="section-sql" class="scroll-section">
+            <div id="section-sql" class="panel">
                 <div class="sql-card reveal reveal-scale">
 
                     <h3 style="margin-bottom:20px;"><i data-lucide="database"
@@ -188,7 +219,7 @@
             </div>
 
             <!-- SECTION: BACKLOG PREDICTOR -->
-            <div id="section-predict" class="scroll-section">
+            <div id="section-predict" class="panel">
                 <h2 style="margin-bottom: 1.5rem; font-weight: 600;">
                     <i data-lucide="brain" style="color: var(--primary); margin-right: 8px; vertical-align: middle;"></i>Backlog Predictor
                 </h2>
@@ -258,7 +289,7 @@
             </div>
 
             <!-- SECTION: WHAT-IF SIMULATOR -->
-            <div id="section-simulate" class="scroll-section">
+            <div id="section-simulate" class="panel">
                 <h2 style="margin-bottom: 1.5rem; font-weight: 600;">
                     <i data-lucide="flask-conical" style="color: var(--primary); margin-right: 8px; vertical-align: middle;"></i>What-If Simulator
                 </h2>
@@ -303,7 +334,7 @@
             </div>
 
             <!-- SECTION: STUDENT DETAILS -->
-            <div id="section-students" class="scroll-section">
+            <div id="section-students" class="panel">
                 <h2 style="margin-bottom: 1.5rem; font-weight: 600;">Student Details</h2>
 
                 <div class="chart-card reveal">
@@ -341,6 +372,140 @@
                     </div>
                 </div>
             </div>
+
+            <!-- SECTION: UPLOAD -->
+            <div id="section-upload" class="panel">
+                <div class="upload-container">
+                    <div class="upload-card">
+                        <div class="upload-header">
+                            <i data-lucide="file-spreadsheet"></i>
+                            <h1>Upload Academic Data</h1>
+                            <p>Upload an Excel file with multiple sheets to populate class databases</p>
+                        </div>
+
+                        <form id="uploadForm" class="upload-form">
+                            <div class="form-group">
+                                <label for="className">Class Name</label>
+                                <input type="text" id="className" name="className" placeholder="e.g., CSBS-A" required>
+                                <small>Use format: DEPARTMENT-CLASS (e.g., CSBS-A, IT-B)</small>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="excelFile">Excel File</label>
+                                <div class="file-drop-zone" id="dropZone">
+                                    <i data-lucide="upload-cloud"></i>
+                                    <p>Drag & drop your Excel file here</p>
+                                    <span>or</span>
+                                    <label for="excelFile" class="file-browse-btn">Browse Files</label>
+                                    <input type="file" id="excelFile" name="excelFile" accept=".xlsx,.xls,.csv" required>
+                                    <p class="file-info">Supports .xlsx, .xls, .csv</p>
+                                </div>
+                                <div class="file-selected" id="fileSelected" style="display: none;">
+                                    <i data-lucide="file-check"></i>
+                                    <span id="fileName"></span>
+                                    <button type="button" class="file-remove" id="removeFile">
+                                        <i data-lucide="x"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="sheet-preview" id="sheetPreview" style="display: none;">
+                                <h3><i data-lucide="sheet"></i> Detected Sheets</h3>
+                                <div id="sheetList"></div>
+                            </div>
+
+                            <div class="upload-actions">
+                                <button type="submit" class="upload-btn" id="uploadBtn">
+                                    <i data-lucide="database"></i>
+                                    Create Database & Populate
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="upload-status" id="uploadStatus" style="display: none;">
+                            <div class="status-header">
+                                <i data-lucide="info"></i>
+                                <span>Upload Status</span>
+                            </div>
+                            <div class="status-content" id="statusContent"></div>
+                        </div>
+                    </div>
+
+                    <div class="upload-info">
+                        <h3><i data-lucide="info"></i> Expected Format</h3>
+                        <p>Excel file should contain sheets for:</p>
+                        <ul>
+                            <li><strong>Sem 1 / Sem1</strong> → sem1_grades table</li>
+                            <li><strong>Sem 2 / Sem2</strong> → sem2_grades table</li>
+                            <li><strong>Sem 3 / Sem3</strong> → sem3_grades table</li>
+                            <li><strong>Attendance</strong> → attendance table</li>
+                            <li><strong>CGPA / Summary</strong> → cgpa_summary table</li>
+                        </ul>
+                        <p>Each sheet must have <strong>reg_no</strong> and <strong>student_name</strong> columns.</p>
+                    </div>
+                </div>
+            </div>
+            {% if is_admin %}
+            <div id="section-admin" class="panel">
+                <h2 style="margin-bottom: 1.5rem; font-weight: 600;">
+                    <i data-lucide="settings" style="color: var(--primary); margin-right: 8px; vertical-align: middle;"></i>Admin Panel
+                </h2>
+                <div class="adm-container">
+                    <div class="adm-card">
+                        <div class="adm-card-header">
+                            <div>
+                                <h3><i data-lucide="users"></i> Faculty Management</h3>
+                                <p>Add, edit, and manage faculty accounts and class assignment.</p>
+                            </div>
+                            <button class="adm-btn-primary" id="admOpenFacultyModalBtn">
+                                <i data-lucide="user-plus"></i> Add Faculty
+                            </button>
+                        </div>
+                        <div class="adm-table-wrapper">
+                            <table class="adm-data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Faculty Code</th>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Classes</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admFacultyTableBody">
+                                    <tr><td colspan="6" class="adm-loading-cell">Loading...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="adm-card">
+                        <div class="adm-card-header">
+                            <div>
+                                <h3><i data-lucide="school"></i> Classes</h3>
+                                <p>Register class sections for uploads and access scope.</p>
+                            </div>
+                            <button class="adm-btn-secondary" id="admOpenClassModalBtn">
+                                <i data-lucide="plus-circle"></i> Add Class
+                            </button>
+                        </div>
+                        <div class="adm-table-wrapper">
+                            <table class="adm-data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Class ID</th>
+                                        <th>Class Name</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admClassTableBody">
+                                    <tr><td colspan="2" class="adm-loading-cell">Loading...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
 
         </main>
     </div>
@@ -401,6 +566,88 @@
         <i data-lucide="arrow-up"></i>
     </button>
     <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+    {% if is_admin %}
+    <div class="modal-overlay" id="admFacultyModal" style="display: none;">
+        <div class="adm-modal">
+            <div class="adm-modal-header">
+                <div class="adm-modal-title-wrap">
+                    <h3 id="admFacultyModalTitle"><i data-lucide="user-plus"></i> Add Faculty</h3>
+                    <p class="adm-modal-subtitle">Create a faculty account and assign one or more classes.</p>
+                </div>
+                <button class="adm-modal-close" id="admCloseFacultyModalBtn"><i data-lucide="x"></i></button>
+            </div>
+            <form id="admFacultyForm">
+                <input type="hidden" id="admFacultyId">
+                <div class="adm-form-row">
+                    <div class="adm-form-group">
+                        <label for="admFacultyCode">Faculty Code *</label>
+                        <input type="text" id="admFacultyCode" required placeholder="e.g. YAZHINI">
+                    </div>
+                    <div class="adm-form-group">
+                        <label for="admFacultyName">Full Name *</label>
+                        <input type="text" id="admFacultyName" required placeholder="e.g. Yazhini">
+                    </div>
+                </div>
+                <div class="adm-form-row">
+                    <div class="adm-form-group">
+                        <label for="admFacultyEmail">Email *</label>
+                        <input type="email" id="admFacultyEmail" required placeholder="e.g. yazhini@college.edu">
+                    </div>
+                    <div class="adm-form-group">
+                        <label for="admFacultyPassword">Password <span id="admPasswordHint">(required for new)</span></label>
+                        <input type="password" id="admFacultyPassword" placeholder="Leave blank to keep current">
+                    </div>
+                </div>
+                <div class="adm-form-group">
+                    <label>Assigned Classes</label>
+                    <p class="adm-field-hint">Select all classes this faculty can access.</p>
+                    <div id="admClassCheckboxes" class="adm-class-checkboxes"></div>
+                </div>
+                <div class="adm-form-group">
+                    <label class="adm-toggle-label">
+                        <input type="checkbox" id="admFacultyActive" checked>
+                        <span>Active</span>
+                    </label>
+                </div>
+                <div class="adm-modal-actions">
+                    <button type="button" class="adm-btn-ghost" id="admCancelFacultyBtn">Cancel</button>
+                    <button type="submit" class="adm-btn-primary"><i data-lucide="save"></i> Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="admClassModal" style="display: none;">
+        <div class="adm-modal">
+            <div class="adm-modal-header">
+                <div class="adm-modal-title-wrap">
+                    <h3><i data-lucide="plus-circle"></i> Add Class</h3>
+                    <p class="adm-modal-subtitle">Add a class that can later be assigned to faculty.</p>
+                </div>
+                <button class="adm-modal-close" id="admCloseClassModalBtn"><i data-lucide="x"></i></button>
+            </div>
+            <form id="admClassForm">
+                <div class="adm-form-row">
+                    <div class="adm-form-group">
+                        <label for="admClassId">Class ID *</label>
+                        <input type="text" id="admClassId" required placeholder="e.g. CSBS">
+                    </div>
+                    <div class="adm-form-group">
+                        <label for="admClassName">Class Name *</label>
+                        <input type="text" id="admClassName" required placeholder="e.g. CSBS">
+                    </div>
+                </div>
+                <div class="adm-modal-actions">
+                    <button type="button" class="adm-btn-ghost" id="admCancelClassBtn">Cancel</button>
+                    <button type="submit" class="adm-btn-primary"><i data-lucide="save"></i> Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>window.IS_ADMIN = {{ is_admin|tojson }}; window.__csrf_token = {{ csrf_token|tojson }};</script>
+    {% else %}
+    <script>window.IS_ADMIN = false; window.__csrf_token = {{ csrf_token|tojson }};</script>
+    {% endif %}
 
     <script src="{{ url_for('static', filename='js/dashboard.js', v=static_version) }}"></script>
 </body>

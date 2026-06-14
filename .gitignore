@@ -1,1 +1,7 @@
-
+venv/
+__pycache__/
+.env
+*.pyc
+node_modules/
+.agents/
+skills-lock.json

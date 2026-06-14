@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Access | Academic Risk Intelligence</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --font-display: 'Outfit', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            --brand-primary: #3b82f6;
+            --brand-indigo: #4f46e5;
+            --brand-accent: #0ea5e9;
+            --glass-bg: rgba(15, 23, 42, 0.45);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --danger: #ef4444;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            font-family: var(--font-body);
+            color: var(--text-main);
+            background-color: #020617;
+            overflow: hidden;
+        }
+
+        .split-layout {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .left-pane {
+            flex: 1.2;
+            position: relative;
+            background-color: #020617;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 5rem;
+        }
+
+        .left-pane::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: url("{{ url_for('static', filename='img/login_bg.png') }}") center/cover no-repeat;
+            opacity: 0.7;
+            z-index: 1;
+            mix-blend-mode: luminosity;
+            transition: transform 15s ease-out;
+            animation: slow-zoom 20s infinite alternate ease-in-out;
+        }
+
+        @keyframes slow-zoom {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+
+        .left-pane::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(2,6,23,0.85) 0%, rgba(15,23,42,0.4) 100%);
+            z-index: 2;
+        }
+
+        .branding-content {
+            position: relative;
+            z-index: 10;
+            animation: slide-up 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(59, 130, 246, 0.15);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            color: var(--brand-accent);
+            padding: 0.6rem 1.2rem;
+            border-radius: 30px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 2rem;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(59,130,246,0.2);
+        }
+
+        .hero-title {
+            font-family: var(--font-display);
+            font-size: 4.5rem;
+            font-weight: 800;
+            line-height: 1.05;
+            margin: 0 0 1.5rem;
+            background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.02em;
+        }
+
+        .hero-subtitle {
+            font-size: 1.25rem;
+            color: #94a3b8;
+            max-width: 550px;
+            line-height: 1.7;
+            margin: 0;
+            font-weight: 400;
+        }
+
+        .right-pane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #020617;
+            position: relative;
+            padding: 2rem;
+            border-left: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .right-pane::before {
+             content: '';
+             position: absolute;
+             top: -50%;
+             left: -50%;
+             width: 200%;
+             height: 200%;
+             background: radial-gradient(circle at center, rgba(79, 70, 229, 0.05) 0%, transparent 40%);
+             pointer-events: none;
+             z-index: 0;
+        }
+
+        .login-card {
+            width: min(460px, 100%);
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 28px;
+            padding: 3.5rem 3rem;
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255,255,255,0.1);
+            animation: float-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+            opacity: 0;
+            transform: translateY(20px);
+            position: relative;
+            z-index: 10;
+        }
+
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(40px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes float-in {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .login-header {
+            margin-bottom: 2.5rem;
+        }
+
+        .login-title {
+            font-family: var(--font-display);
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin: 0 0 0.5rem;
+            color: var(--text-main);
+            letter-spacing: -0.01em;
+        }
+
+        .login-subtitle {
+            color: var(--text-muted);
+            font-size: 1.05rem;
+            margin: 0;
+        }
+
+        .form-group {
+            position: relative;
+            margin-bottom: 1.8rem;
+        }
+
+        .form-input {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+            border-radius: 14px;
+            padding: 1.25rem 1rem 1.25rem 3.2rem;
+            font-size: 1.05rem;
+            font-family: var(--font-body);
+            font-weight: 500;
+            outline: none;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-sizing: border-box;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .form-input:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            background: rgba(30, 41, 59, 0.8);
+        }
+
+        .form-input:focus {
+            border-color: var(--brand-primary);
+            background: rgba(15, 23, 42, 1);
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15), inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 1.2rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            transition: color 0.3s ease;
+            pointer-events: none;
+        }
+
+        .form-input:focus ~ .input-icon {
+            color: var(--brand-accent);
+        }
+
+        .pwd-toggle {
+            position: absolute;
+            right: 1.2rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid transparent;
+            cursor: pointer;
+            padding: 0.6rem;
+            border-radius: 50%;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pwd-toggle:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .pwd-toggle:focus-visible {
+            outline: 2px solid var(--brand-primary);
+            outline-offset: 2px;
+        }
+
+        .login-btn {
+            width: 100%;
+            background: linear-gradient(to right, var(--brand-indigo), var(--brand-primary));
+            color: white;
+            border: none;
+            border-radius: 14px;
+            padding: 1.2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            font-family: var(--font-display);
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            margin-top: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.6), inset 0 1px 1px rgba(255,255,255,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-btn::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.2), rgba(255,255,255,0));
+            transform: translateX(-100%);
+            transition: transform 0.6s ease;
+        }
+
+        .login-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 25px -5px rgba(79, 70, 229, 0.6), inset 0 1px 1px rgba(255,255,255,0.3);
+        }
+
+        .login-btn:hover::before {
+            transform: translateX(100%);
+        }
+
+        .login-btn:active {
+            transform: translateY(1px);
+        }
+
+        .error-msg {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 1.2rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            animation: shake 0.6s cubic-bezier(.36,.07,.19,.97) both;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.15);
+        }
+
+        .error-msg i {
+            margin-top: 0.15rem;
+            color: var(--danger);
+        }
+
+        @keyframes shake {
+            0% { transform: translateY(-10px); opacity: 0; }
+            10%, 90% { transform: translate3d(-1px, 0, 0); opacity: 1; }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .forgot-pass {
+            display: block;
+            text-align: center;
+            margin-top: 2rem;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            text-decoration: none;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .forgot-pass:hover {
+            color: var(--brand-accent);
+        }
+
+        .action-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.8rem;
+            margin-top: 1.4rem;
+        }
+
+        .link-btn {
+            flex: 1;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(15, 23, 42, 0.4);
+            color: #cbd5e1;
+            border-radius: 10px;
+            padding: 0.7rem 0.85rem;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .link-btn:hover {
+            border-color: rgba(59, 130, 246, 0.6);
+            color: #dbeafe;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            z-index: 120;
+        }
+
+        .modal-card {
+            width: min(520px, 100%);
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 14px;
+            padding: 1.2rem;
+        }
+
+        .modal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .modal-head h3 {
+            margin: 0;
+            font-size: 1.1rem;
+            font-family: var(--font-display);
+        }
+
+        .modal-close {
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            cursor: pointer;
+            font-size: 1.15rem;
+        }
+
+        .modal-msg {
+            margin-top: 0.7rem;
+            border-radius: 8px;
+            padding: 0.75rem 0.9rem;
+            font-size: 0.9rem;
+            display: none;
+        }
+
+        .modal-msg.ok {
+            display: block;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #86efac;
+        }
+
+        .modal-msg.err {
+            display: block;
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            color: #fca5a5;
+        }
+
+        @media (max-width: 900px) {
+            .split-layout {
+                flex-direction: column;
+            }
+            .left-pane {
+                flex: none;
+                height: 45vh;
+                padding: 3rem 2rem;
+            }
+            .hero-title {
+                font-size: 3rem;
+            }
+            .hero-subtitle {
+                font-size: 1.1rem;
+            }
+            .right-pane {
+                height: 55vh;
+                align-items: flex-start;
+                padding-top: 0;
+            }
+            .login-card {
+                padding: 2.5rem 2rem;
+                transform: translateY(-40px);
+                animation: float-in-mobile 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+            }
+            @keyframes float-in-mobile {
+                to { opacity: 1; transform: translateY(-40px); }
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="split-layout">
+        <div class="left-pane">
+            <div class="branding-content">
+                <div class="brand-badge">
+                    <i class="fa-solid fa-microchip"></i> AI-Powered Analytics
+                </div>
+                <h1 class="hero-title">Academic Risk Intelligence</h1>
+                <p class="hero-subtitle">Advanced behavioral analytics and predictive performance modeling platform for modern educational institutions.</p>
+            </div>
+        </div>
+
+        <div class="right-pane">
+            <div class="login-card">
+                <div class="login-header">
+                    <h2 class="login-title">Secure Portal</h2>
+                    <p class="login-subtitle">Authenticate to access your insights</p>
+                </div>
+
+                {% if error %}
+                    <div class="error-msg">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <div>{{ error }}</div>
+                    </div>
+                {% endif %}
+
+                <form method="post" action="{{ url_for('login_post') }}">
+                    <div class="form-group">
+                        <input type="text" id="faculty_code" name="faculty_code" class="form-input" required autocomplete="username" placeholder="Faculty Code / Email / Name">
+                        <i class="fa-regular fa-id-badge input-icon"></i>
+                    </div>
+
+                    <div class="form-group">
+                        <input type="password" id="password" name="password" class="form-input" required autocomplete="current-password" placeholder="Password">
+                        <i class="fa-solid fa-lock input-icon"></i>
+                        <button type="button" class="pwd-toggle" id="togglePassword" aria-label="Toggle password visibility">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+
+                    <button type="submit" class="login-btn">
+                        Login to System
+                        <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                    </button>
+                </form>
+
+                <div class="action-row">
+                    <button type="button" class="link-btn" id="openForgotBtn">Forgot Password</button>
+                    <button type="button" class="link-btn" id="openSignupBtn">Request Faculty Access</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="forgotModal">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3>Reset Password</h3>
+                <button type="button" class="modal-close" data-close="forgotModal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="forgotRequestForm">
+                <div class="form-group">
+                    <input type="text" id="forgotIdentifier" class="form-input" placeholder="Faculty code or email" required>
+                    <i class="fa-solid fa-user-shield input-icon"></i>
+                </div>
+                <button type="submit" class="login-btn" style="margin-top:0.5rem;">Send Reset Token</button>
+            </form>
+            <form id="resetForm" style="margin-top:1rem;">
+                <div class="form-group">
+                    <input type="text" id="resetToken" class="form-input" placeholder="Reset token" required>
+                    <i class="fa-solid fa-key input-icon"></i>
+                </div>
+                <div class="form-group">
+                    <input type="password" id="resetPassword" class="form-input" placeholder="New password" required>
+                    <i class="fa-solid fa-lock input-icon"></i>
+                </div>
+                <button type="submit" class="login-btn" style="margin-top:0.5rem;">Reset Password</button>
+            </form>
+            <div id="forgotMsg" class="modal-msg"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="signupModal">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3>Faculty Access Request</h3>
+                <button type="button" class="modal-close" data-close="signupModal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="signupForm">
+                <div class="form-group">
+                    <input type="text" id="reqFacultyCode" class="form-input" placeholder="Faculty code (e.g., FAC001)" required>
+                    <i class="fa-regular fa-id-badge input-icon"></i>
+                </div>
+                <div class="form-group">
+                    <input type="text" id="reqName" class="form-input" placeholder="Full name" required>
+                    <i class="fa-regular fa-user input-icon"></i>
+                </div>
+                <div class="form-group">
+                    <input type="email" id="reqEmail" class="form-input" placeholder="Email" required>
+                    <i class="fa-regular fa-envelope input-icon"></i>
+                </div>
+                <div class="form-group">
+                    <input type="text" id="reqClassId" class="form-input" placeholder="Class ID (e.g., CSBS-C)" required>
+                    <i class="fa-solid fa-school input-icon"></i>
+                </div>
+                <div class="form-group">
+                    <input type="text" id="reqClassName" class="form-input" placeholder="Class name (optional)">
+                    <i class="fa-solid fa-signature input-icon"></i>
+                </div>
+                <div class="form-group">
+                    <input type="password" id="reqPassword" class="form-input" placeholder="Create password" required>
+                    <i class="fa-solid fa-lock input-icon"></i>
+                </div>
+                <button type="submit" class="login-btn" style="margin-top:0.5rem;">Submit Request</button>
+            </form>
+            <div id="signupMsg" class="modal-msg"></div>
+        </div>
+    </div>
+
+    <script>
+        const resetTokenFromUrl = {{ reset_token|default(None)|tojson }};
+
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) modal.style.display = 'none';
+        }
+
+        function setModalMsg(id, message, ok = true) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.className = `modal-msg ${ok ? 'ok' : 'err'}`;
+            el.textContent = message;
+        }
+
+        document.getElementById('togglePassword').addEventListener('click', function() {
+            const pwd = document.getElementById('password');
+            const type = pwd.getAttribute('type') === 'password' ? 'text' : 'password';
+            pwd.setAttribute('type', type);
+            const icon = this.querySelector('i');
+            icon.className = type === 'text' ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+        });
+
+        document.getElementById('openForgotBtn').addEventListener('click', () => openModal('forgotModal'));
+        document.getElementById('openSignupBtn').addEventListener('click', () => openModal('signupModal'));
+        document.querySelectorAll('[data-close]').forEach((btn) => {
+            btn.addEventListener('click', () => closeModal(btn.dataset.close));
+        });
+        document.querySelectorAll('.modal-overlay').forEach((overlay) => {
+            overlay.addEventListener('click', (event) => {
+                if (event.target === overlay) closeModal(overlay.id);
+            });
+        });
+
+        document.getElementById('forgotRequestForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const identifier = document.getElementById('forgotIdentifier').value.trim();
+            try {
+                const res = await fetch('/forgot-password/request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ identifier })
+                });
+                const data = await res.json();
+                setModalMsg('forgotMsg', data.message || 'Request submitted.', res.ok);
+            } catch (err) {
+                setModalMsg('forgotMsg', err.message || 'Request failed.', false);
+            }
+        });
+
+        document.getElementById('resetForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const token = document.getElementById('resetToken').value.trim();
+            const new_password = document.getElementById('resetPassword').value;
+            try {
+                const res = await fetch('/forgot-password/reset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token, new_password })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    setModalMsg('forgotMsg', data.message || 'Password reset successful.', true);
+                    document.getElementById('resetPassword').value = '';
+                } else {
+                    setModalMsg('forgotMsg', data.error || 'Reset failed.', false);
+                }
+            } catch (err) {
+                setModalMsg('forgotMsg', err.message || 'Reset failed.', false);
+            }
+        });
+
+        document.getElementById('signupForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                faculty_code: document.getElementById('reqFacultyCode').value.trim(),
+                name: document.getElementById('reqName').value.trim(),
+                email: document.getElementById('reqEmail').value.trim(),
+                class_id: document.getElementById('reqClassId').value.trim(),
+                class_name: document.getElementById('reqClassName').value.trim(),
+                password: document.getElementById('reqPassword').value
+            };
+            try {
+                const res = await fetch('/register-request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    setModalMsg('signupMsg', data.message || 'Request submitted.', true);
+                    document.getElementById('signupForm').reset();
+                } else {
+                    setModalMsg('signupMsg', data.error || 'Request failed.', false);
+                }
+            } catch (err) {
+                setModalMsg('signupMsg', err.message || 'Request failed.', false);
+            }
+        });
+
+        if (resetTokenFromUrl) {
+            openModal('forgotModal');
+            document.getElementById('resetToken').value = resetTokenFromUrl;
+        }
+    </script>
+</body>
+</html>

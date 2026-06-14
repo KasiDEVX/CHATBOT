@@ -64,6 +64,29 @@ let riskStudents = [];
 let simulationChart = null;
 let selectedStudentId = null;
 
+async function apiFetch(url, options = {}) {
+    const response = await window.fetch(url, {
+        ...options,
+        credentials: "same-origin",
+        headers: {
+            ...(options.headers || {}),
+            "X-CSRF-Token": window.__csrf_token || "",
+        },
+    });
+    if (response.status === 401) {
+        window.location.href = "/login";
+        throw new Error("Authentication required");
+    }
+    return response;
+}
+
+function escapeHtml(str) {
+    if (str == null) return "";
+    const div = document.createElement("div");
+    div.textContent = String(str);
+    return div.innerHTML;
+}
+
 function simulationBadgeClass(category) {
     const key = (category || "").toLowerCase();
     if (key === "critical") return "sim-critical";
@@ -72,7 +95,7 @@ function simulationBadgeClass(category) {
     return "sim-low";
 }
 
-fetch('/risk_dashboard')
+apiFetch('/risk_dashboard')
     .then(res => res.json())
     .then(data => {
         const s = data.summary;
@@ -222,7 +245,7 @@ fetch('/risk_dashboard')
         // Update Insight Text
         const insightText = data.insights;
         if (data.insights) {
-            document.getElementById("aiInsight").innerHTML = insightText.replace(/\n/g, "<br>");
+            document.getElementById("aiInsight").innerHTML = escapeHtml(insightText).replace(/\n/g, "<br>");
         } else {
             document.getElementById("aiInsight").innerText = "Insight unavailable.";
         }
@@ -240,8 +263,7 @@ fetch('/risk_dashboard')
 
             students
                 .filter(s => mappedFilter === "All" || s.risk_category === mappedFilter)
-                .filter(s => s.name.toLowerCase().includes(search.toLowerCase()))
-                .slice(0, 50)
+                .filter(s => escapeHtml(s.name.toLowerCase()).includes(search.toLowerCase()))
                 .forEach(s => {
                     const row = document.createElement("tr");
 
@@ -264,14 +286,14 @@ fetch('/risk_dashboard')
                     row.className = 'clickable-row';
                     row.setAttribute('data-id', s.student_id);
                     row.innerHTML = `
-                                <td class="name-cell">${s.name}</td>
-                                <td>${s.department}</td>
+                                <td class="name-cell">${escapeHtml(s.name)}</td>
+                                <td>${escapeHtml(s.department)}</td>
                                 <td>${s.semester}</td>
                                 <td>${trendHtml}</td>
                                 <td>
                                     <span class="risk-badge-wrap">
-                                        <span class="risk-badge ${badgeClass}">${s.risk_category}</span>
-                                        <span class="reason-tooltip">${reasonText}</span>
+                                        <span class="risk-badge ${badgeClass}">${escapeHtml(s.risk_category)}</span>
+                                        <span class="reason-tooltip">${escapeHtml(reasonText)}</span>
                                     </span>
                                 </td>
                             `;
@@ -420,7 +442,7 @@ function renderDeptChart(deptData, deptName) {
     });
 }
 
-fetch("/department_analytics")
+apiFetch("/department_analytics")
     .then(res => {
         if (!res.ok) {
             throw new Error("Server returned " + res.status);
@@ -469,7 +491,7 @@ fetch("/department_analytics")
     });
 
 // ====== Backlog Predictions ======
-fetch("/backlog_predictions")
+apiFetch("/backlog_predictions")
     .then(res => {
         if (!res.ok) throw new Error("Server returned " + res.status);
         return res.json();
@@ -496,7 +518,7 @@ fetch("/backlog_predictions")
 
             predictions
                 .filter(p => filter === "All" || p.risk === filter)
-                .filter(p => p.name.toLowerCase().includes(search.toLowerCase()))
+                .filter(p => escapeHtml(p.name.toLowerCase()).includes(search.toLowerCase()))
                 .forEach(p => {
                     const row = document.createElement("tr");
                     row.className = 'clickable-row';
@@ -522,14 +544,14 @@ fetch("/backlog_predictions")
 
                     // Weak subjects
                     const weakHtml = p.weak_subjects.length > 0
-                        ? `<span class="weak-subjects-list">${p.weak_subjects.join(", ")}</span>`
+                        ? `<span class="weak-subjects-list">${escapeHtml(p.weak_subjects.join(", "))}</span>`
                         : '<span style="color: var(--text-muted);">-</span>';
 
                     row.innerHTML = `
-                        <td class="name-cell">${p.name}</td>
-                        <td>${p.department}</td>
-                        <td>${p.latest_gpa}${decliningTag}</td>
-                        <td>${p.cgpa || '-'}</td>
+                        <td class="name-cell">${escapeHtml(p.name)}</td>
+                        <td>${escapeHtml(p.department)}</td>
+                        <td>${escapeHtml(String(p.latest_gpa))}${decliningTag}</td>
+                        <td>${escapeHtml(String(p.cgpa || '-'))}</td>
                         <td style="text-align:center;">${p.total_arrears || 0}</td>
                         <td>${weakHtml}</td>
                         <td>
@@ -540,7 +562,7 @@ fetch("/backlog_predictions")
                                 <span class="backlog-pct" style="color: ${pctColor}">${p.backlog_probability}%</span>
                             </div>
                         </td>
-                        <td><span class="risk-badge ${badgeClass}">${p.risk}</span></td>
+                        <td><span class="risk-badge ${badgeClass}">${escapeHtml(p.risk)}</span></td>
                     `;
                     row.addEventListener('click', () => openStudentModal(p.student_id));
                     table.appendChild(row);
@@ -579,15 +601,21 @@ function setupSimulationStudents() {
         return;
     }
 
+    const defOpt = document.createElement("option");
+    defOpt.value = "";
+    defOpt.textContent = "Select student";
+    defOpt.disabled = true;
+    defOpt.selected = true;
+    select.appendChild(defOpt);
+
     riskStudents.forEach((student, idx) => {
         const opt = document.createElement("option");
         opt.value = student.student_id;
         opt.textContent = `${student.name} (${student.risk_category})`;
-        if (idx === 0) opt.selected = true;
         select.appendChild(opt);
     });
 
-    selectedStudentId = Number(select.value);
+    selectedStudentId = null;
 
     select.addEventListener("change", () => {
         selectedStudentId = Number(select.value);
@@ -694,7 +722,7 @@ function runSimulation({ gpaChange = 0, attendanceChange = 0, failuresChange = 0
         simBtn.textContent = "Running";
     }
 
-    fetch("/simulate", {
+    apiFetch("/simulate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -735,14 +763,14 @@ function sendMessage() {
 
     chatBox.innerHTML += `<div><b>You:</b> ${message}</div>`;
 
-    fetch('/chat', {
+    apiFetch('/chat', {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: message })
     })
         .then(res => res.json())
         .then(data => {
-            chatBox.innerHTML += `<div style="margin-top:8px;"><b>Assistant:</b> ${data.reply}</div>`;
+            chatBox.innerHTML += `<div style="margin-top:8px;"><b>Assistant:</b> ${escapeHtml(data.reply)}</div>`;
             chatBox.scrollTop = chatBox.scrollHeight;
         });
 
@@ -774,7 +802,7 @@ function runQuery() {
 
     output.innerHTML = "<em>Processing query...</em>";
 
-    fetch('/query', {
+    apiFetch('/query', {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: question })
@@ -896,8 +924,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
             e.preventDefault();
-            const sqlSection = document.getElementById("section-sql");
-            if (sqlSection) sqlSection.scrollIntoView({ behavior: "smooth", block: "start" });
+            if (window.switchPanel) window.switchPanel('#section-sql');
             if (sqlInput) setTimeout(() => sqlInput.focus(), 300);
             showToast("Focused SQL chatbot.");
             return;
@@ -907,8 +934,7 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             const searchInput = document.getElementById("searchInput");
             if (searchInput) {
-                const section = document.getElementById("section-students");
-                if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
+                if (window.switchPanel) window.switchPanel('#section-students');
                 setTimeout(() => searchInput.focus(), 300);
                 showToast("Focused student search.");
             }
@@ -1014,52 +1040,459 @@ if (hamburger && sidebar && overlay) {
     });
 }
 
-// Smooth scroll & active highlight
-document.querySelectorAll('.nav-item').forEach(link => {
+// Section navigation logic (single-screen mode)
+const navLinks = document.querySelectorAll('.nav-item');
+const screenSections = Array.from(document.querySelectorAll('.panel, .scroll-section'));
+const kpiScreen = document.getElementById('section-kpis');
+const navMenuEl = document.querySelector('.nav-menu');
+let navSliderEl = null;
+
+if (navMenuEl) {
+    navSliderEl = document.createElement('span');
+    navSliderEl.className = 'nav-slider';
+    navMenuEl.prepend(navSliderEl);
+}
+
+function getNavTarget(link) {
+    if (!link) return null;
+    const href = link.getAttribute('href');
+    if (href && href.startsWith('#')) return href;
+    const target = link.getAttribute('data-target');
+    if (target) return target.startsWith('#') ? target : `#${target}`;
+    return null;
+}
+
+function setActiveNav(hash) {
+    navLinks.forEach(n => n.classList.remove('active'));
+    const activeLink = Array.from(navLinks).find(n => getNavTarget(n) === hash);
+    if (activeLink) {
+        activeLink.classList.add('active');
+        if (navSliderEl && navMenuEl) {
+            const itemRect = activeLink.getBoundingClientRect();
+            const menuRect = navMenuEl.getBoundingClientRect();
+            const left = itemRect.left - menuRect.left;
+            navSliderEl.style.width = `${itemRect.width}px`;
+            navSliderEl.style.transform = `translateX(${left}px)`;
+            navSliderEl.style.opacity = '1';
+        }
+    } else if (navSliderEl) {
+        navSliderEl.style.opacity = '0';
+    }
+}
+
+function showScreen(targetHash) {
+    const normalized = (targetHash && document.querySelector(targetHash))
+        ? targetHash
+        : '#section-home';
+
+    const targetId = normalized.replace('#', '');
+    screenSections.forEach(section => {
+        section.style.display = section.id === targetId ? '' : 'none';
+        section.classList.toggle('panel-active', section.id === targetId);
+    });
+
+    if (kpiScreen) {
+        kpiScreen.style.display = normalized === '#section-dashboard' ? 'grid' : 'none';
+    }
+
+    setActiveNav(normalized);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.location.hash !== normalized) {
+        history.replaceState(null, '', normalized);
+    }
+    updateScrollProgress();
+}
+
+window.switchPanel = (targetId) => {
+    showScreen(targetId);
+    if (sidebar) sidebar.classList.remove('open');
+    if (overlay) overlay.classList.remove('show');
+};
+
+window.addEventListener('resize', () => {
+    const activeLink = document.querySelector('.nav-item.active');
+    if (activeLink) {
+        const activeTarget = getNavTarget(activeLink);
+        if (activeTarget) setActiveNav(activeTarget);
+    }
+});
+
+navLinks.forEach(link => {
     link.addEventListener('click', function (e) {
+        if (this.id === 'themeToggle' || this.classList.contains('logout-btn')) return;
+        const targetId = getNavTarget(this);
+        if (!targetId) return;
         e.preventDefault();
-        // Update active state
-        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-        this.classList.add('active');
-        // Scroll to section
-        const target = document.querySelector(this.getAttribute('href'));
-        if (target) target.scrollIntoView({ behavior: 'smooth' });
-        // Close sidebar on mobile
-        if (sidebar) sidebar.classList.remove('open');
-        if (overlay) overlay.classList.remove('show');
+        window.switchPanel(targetId);
     });
 });
 
 const goSimBtn = document.getElementById("goSimBtn");
 if (goSimBtn) {
     goSimBtn.addEventListener("click", () => {
-        const target = document.getElementById("section-simulate");
-        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        window.switchPanel('#section-simulate');
         showToast("Opened What-If Simulator section.");
     });
 }
 
-// Highlight active link + update scroll progress
-const sections = document.querySelectorAll('.scroll-section');
-const navLinks = document.querySelectorAll('.nav-item');
-function syncActiveNavWithScroll() {
-    let current = '';
-    sections.forEach(section => {
-        const sectionTop = section.offsetTop - 120;
-        if (window.scrollY >= sectionTop) {
-            current = section.getAttribute('id');
+const homeNavButtons = document.querySelectorAll('.home-nav-btn');
+homeNavButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-target');
+        if (!target) return;
+        window.switchPanel(target.startsWith('#') ? target : `#${target}`);
+    });
+});
+
+// Admin Panel Modals
+document.addEventListener('DOMContentLoaded', () => {
+    // Faculty Modal
+    const admOpenFacultyModalBtn = document.getElementById('admOpenFacultyModalBtn');
+    const admFacultyModal = document.getElementById('admFacultyModal');
+    const admCloseFacultyModalBtn = document.getElementById('admCloseFacultyModalBtn');
+    const admCancelFacultyBtn = document.getElementById('admCancelFacultyBtn');
+
+    if (admOpenFacultyModalBtn && admFacultyModal) {
+        admOpenFacultyModalBtn.addEventListener('click', () => {
+            admFacultyModal.style.display = 'flex';
+        });
+    }
+
+    const closeFacultyModal = () => {
+        if (admFacultyModal) admFacultyModal.style.display = 'none';
+    };
+
+    if (admCloseFacultyModalBtn) admCloseFacultyModalBtn.addEventListener('click', closeFacultyModal);
+    if (admCancelFacultyBtn) admCancelFacultyBtn.addEventListener('click', closeFacultyModal);
+
+    // Class Modal
+    const admOpenClassModalBtn = document.getElementById('admOpenClassModalBtn');
+    const admClassModal = document.getElementById('admClassModal');
+    const admCloseClassModalBtn = document.getElementById('admCloseClassModalBtn');
+    const admCancelClassBtn = document.getElementById('admCancelClassBtn');
+
+    if (admOpenClassModalBtn && admClassModal) {
+        admOpenClassModalBtn.addEventListener('click', () => {
+            admClassModal.style.display = 'flex';
+        });
+    }
+
+    const closeClassModal = () => {
+        if (admClassModal) admClassModal.style.display = 'none';
+    };
+
+    if (admCloseClassModalBtn) admCloseClassModalBtn.addEventListener('click', closeClassModal);
+    if (admCancelClassBtn) admCancelClassBtn.addEventListener('click', closeClassModal);
+    
+    // Close on outside click
+    window.addEventListener('click', (e) => {
+        if (e.target === admFacultyModal) {
+            admFacultyModal.style.display = 'none';
+        }
+        if (e.target === admClassModal) {
+            admClassModal.style.display = 'none';
         }
     });
-    navLinks.forEach(link => {
-        link.classList.remove('active');
-        if (link.getAttribute('href') === '#' + current) {
-            link.classList.add('active');
+});
+
+// ====== Admin Panel (in-page) ======
+if (window.IS_ADMIN) {
+    let adminFaculty = [];
+    let adminClasses = [];
+
+    const adminEls = {
+        facultyTableBody: document.getElementById("admFacultyTableBody"),
+        classTableBody: document.getElementById("admClassTableBody"),
+        facultyModal: document.getElementById("admFacultyModal"),
+        classModal: document.getElementById("admClassModal"),
+        facultyForm: document.getElementById("admFacultyForm"),
+        classForm: document.getElementById("admClassForm"),
+        classCheckboxes: document.getElementById("admClassCheckboxes"),
+        facultyId: document.getElementById("admFacultyId"),
+        facultyCode: document.getElementById("admFacultyCode"),
+        facultyName: document.getElementById("admFacultyName"),
+        facultyEmail: document.getElementById("admFacultyEmail"),
+        facultyPassword: document.getElementById("admFacultyPassword"),
+        facultyActive: document.getElementById("admFacultyActive"),
+        facultyModalTitle: document.getElementById("admFacultyModalTitle"),
+        passwordHint: document.getElementById("admPasswordHint"),
+        classId: document.getElementById("admClassId"),
+        className: document.getElementById("admClassName"),
+    };
+
+    function adminEndpoints() {
+        return {
+            facultyList: "/api/admin/faculty",
+            facultyCreate: "/api/admin/faculty",
+            facultyUpdate: (id) => `/api/admin/faculty/${id}`,
+            facultyDelete: (id) => `/api/admin/faculty/${id}`,
+            classesList: "/api/admin/classes",
+            classesCreate: "/api/admin/classes",
+        };
+    }
+
+    function renderAdminClassCheckboxes() {
+        if (!adminEls.classCheckboxes) return;
+        if (!adminClasses.length) {
+            adminEls.classCheckboxes.innerHTML = '<p class="adm-loading-cell">No classes available. Add one first.</p>';
+            return;
         }
+        adminEls.classCheckboxes.innerHTML = adminClasses.map(c => `
+            <label class="adm-checkbox-item">
+                <input type="checkbox" value="${c.class_id}" data-name="${c.class_name || c.class_id}">
+                <span>${c.class_name || c.class_id}</span>
+            </label>
+        `).join("");
+    }
+
+    function renderAdminClasses() {
+        if (!adminEls.classTableBody) return;
+        if (!adminClasses.length) {
+            adminEls.classTableBody.innerHTML = '<tr><td colspan="2" class="adm-loading-cell">No classes found.</td></tr>';
+            return;
+        }
+        adminEls.classTableBody.innerHTML = adminClasses.map(c => `
+            <tr>
+                <td><span class="adm-code">${c.class_id}</span></td>
+                <td>${c.class_name || c.class_id}</td>
+            </tr>
+        `).join("");
+    }
+
+    function renderAdminFaculty() {
+        if (!adminEls.facultyTableBody) return;
+        if (!adminFaculty.length) {
+            adminEls.facultyTableBody.innerHTML = '<tr><td colspan="6" class="adm-loading-cell">No faculty found.</td></tr>';
+            return;
+        }
+        adminEls.facultyTableBody.innerHTML = adminFaculty.map(f => {
+            const classIds = f.class_ids ? f.class_ids.split(",") : [];
+            const classNames = f.class_names ? f.class_names.split(",") : [];
+            const classes = classIds.length
+                ? classIds.map((cid, i) => `<span class="adm-badge">${escapeHtml(classNames[i] || cid)} (${escapeHtml(cid)})</span>`).join("")
+                : '<span class="adm-badge adm-badge-empty">None</span>';
+            const statusBadge = f.is_active
+                ? '<span class="adm-badge adm-badge-active">Active</span>'
+                : '<span class="adm-badge adm-badge-inactive">Inactive</span>';
+            return `
+                <tr>
+                    <td><span class="adm-code">${escapeHtml(f.faculty_code)}</span></td>
+                    <td>${escapeHtml(f.name)}</td>
+                    <td>${escapeHtml(f.email)}</td>
+                    <td>${classes}</td>
+                    <td>${statusBadge}</td>
+                    <td>
+                        <div class="adm-action-btns">
+                            <button class="adm-action-btn" data-action="edit" data-id="${f.id}" title="Edit">
+                                <i data-lucide="pencil"></i>
+                            </button>
+                            <button class="adm-action-btn adm-action-btn-danger" data-action="delete" data-id="${f.id}" title="Delete">
+                                <i data-lucide="trash-2"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join("");
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    function closeAdminFacultyModal() {
+        if (adminEls.facultyModal) adminEls.facultyModal.style.display = "none";
+    }
+
+    function closeAdminClassModal() {
+        if (adminEls.classModal) adminEls.classModal.style.display = "none";
+    }
+
+    function openAdminFacultyModal() {
+        if (!adminEls.facultyModal || !adminEls.facultyForm) return;
+        adminEls.facultyForm.reset();
+        adminEls.facultyId.value = "";
+        adminEls.facultyCode.disabled = false;
+        adminEls.facultyPassword.required = true;
+        adminEls.facultyModalTitle.innerHTML = '<i data-lucide="user-plus"></i> Add Faculty';
+        adminEls.passwordHint.textContent = "(required for new)";
+        renderAdminClassCheckboxes();
+        adminEls.facultyModal.style.display = "flex";
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    function openAdminEditModal(facultyId) {
+        const user = adminFaculty.find(f => Number(f.id) === Number(facultyId));
+        if (!user) {
+            showToast("Faculty not found.", "error");
+            return;
+        }
+        openAdminFacultyModal();
+        adminEls.facultyId.value = user.id;
+        adminEls.facultyCode.value = user.faculty_code || "";
+        adminEls.facultyName.value = user.name || "";
+        adminEls.facultyEmail.value = user.email || "";
+        adminEls.facultyCode.disabled = true;
+        adminEls.facultyPassword.required = false;
+        adminEls.passwordHint.textContent = "(leave blank to keep current)";
+        adminEls.facultyModalTitle.innerHTML = '<i data-lucide="pencil"></i> Edit Faculty';
+        adminEls.facultyActive.checked = Boolean(user.is_active);
+
+        const assigned = user.class_ids ? user.class_ids.split(",") : [];
+        document.querySelectorAll("#admClassCheckboxes input[type='checkbox']").forEach(cb => {
+            cb.checked = assigned.includes(cb.value);
+        });
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    async function loadAdminFaculty() {
+        try {
+            const res = await apiFetch(adminEndpoints().facultyList);
+            const data = await res.json();
+            if (!res.ok || data.error) throw new Error(data.error || "Failed to load faculty");
+            adminFaculty = data.faculty || [];
+            renderAdminFaculty();
+        } catch (err) {
+            showToast(err.message || "Failed to load faculty.", "error");
+        }
+    }
+
+    async function loadAdminClasses() {
+        try {
+            const res = await apiFetch(adminEndpoints().classesList);
+            const data = await res.json();
+            if (!res.ok || data.error) throw new Error(data.error || "Failed to load classes");
+            adminClasses = data.classes || [];
+            renderAdminClasses();
+            renderAdminClassCheckboxes();
+        } catch (err) {
+            showToast(err.message || "Failed to load classes.", "error");
+        }
+    }
+
+    async function saveAdminFaculty(event) {
+        event.preventDefault();
+        const id = adminEls.facultyId.value;
+        const payload = {
+            faculty_code: adminEls.facultyCode.value.trim(),
+            name: adminEls.facultyName.value.trim(),
+            email: adminEls.facultyEmail.value.trim(),
+            password: adminEls.facultyPassword.value,
+            is_active: adminEls.facultyActive.checked,
+            class_ids: Array.from(document.querySelectorAll("#admClassCheckboxes input:checked"))
+                .map(cb => ({ class_id: cb.value, class_name: cb.dataset.name || cb.value })),
+        };
+
+        if (!id && !payload.password) {
+            showToast("Password is required for new faculty.", "error");
+            return;
+        }
+
+        if (id && !payload.password) {
+            delete payload.password;
+        }
+
+        const url = id ? adminEndpoints().facultyUpdate(id) : adminEndpoints().facultyCreate;
+        const method = id ? "PUT" : "POST";
+
+        try {
+            const res = await apiFetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok || data.error) throw new Error(data.error || "Save failed");
+            closeAdminFacultyModal();
+            await loadAdminFaculty();
+            showToast(id ? "Faculty updated." : "Faculty created.");
+        } catch (err) {
+            showToast(err.message || "Unable to save faculty.", "error");
+        }
+    }
+
+    async function deleteAdminFaculty(facultyId) {
+        const user = adminFaculty.find(f => Number(f.id) === Number(facultyId));
+        const name = user ? user.name : "this faculty";
+        if (!window.confirm(`Delete "${name}"?`)) return;
+        try {
+            const res = await apiFetch(adminEndpoints().facultyDelete(facultyId), { method: "DELETE" });
+            const data = await res.json();
+            if (!res.ok || data.error) throw new Error(data.error || "Delete failed");
+            await loadAdminFaculty();
+            showToast("Faculty deleted.");
+        } catch (err) {
+            showToast(err.message || "Unable to delete faculty.", "error");
+        }
+    }
+
+    async function saveAdminClass(event) {
+        event.preventDefault();
+        const payload = {
+            class_id: adminEls.classId.value.trim(),
+            class_name: adminEls.className.value.trim(),
+        };
+        if (!payload.class_id || !payload.class_name) {
+            showToast("Class ID and Class Name are required.", "error");
+            return;
+        }
+        try {
+            const res = await apiFetch(adminEndpoints().classesCreate, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok || data.error) throw new Error(data.error || "Create class failed");
+            closeAdminClassModal();
+            await loadAdminClasses();
+            showToast("Class created.");
+        } catch (err) {
+            showToast(err.message || "Unable to create class.", "error");
+        }
+    }
+
+    const openFacultyBtn = document.getElementById("admOpenFacultyModalBtn");
+    const closeFacultyBtn = document.getElementById("admCloseFacultyModalBtn");
+    const cancelFacultyBtn = document.getElementById("admCancelFacultyBtn");
+    const openClassBtn = document.getElementById("admOpenClassModalBtn");
+    const closeClassBtn = document.getElementById("admCloseClassModalBtn");
+    const cancelClassBtn = document.getElementById("admCancelClassBtn");
+
+    if (openFacultyBtn) openFacultyBtn.addEventListener("click", openAdminFacultyModal);
+    if (closeFacultyBtn) closeFacultyBtn.addEventListener("click", closeAdminFacultyModal);
+    if (cancelFacultyBtn) cancelFacultyBtn.addEventListener("click", closeAdminFacultyModal);
+    if (openClassBtn) {
+        openClassBtn.addEventListener("click", () => {
+            if (adminEls.classForm) adminEls.classForm.reset();
+            if (adminEls.classModal) adminEls.classModal.style.display = "flex";
+        });
+    }
+    if (closeClassBtn) closeClassBtn.addEventListener("click", closeAdminClassModal);
+    if (cancelClassBtn) cancelClassBtn.addEventListener("click", closeAdminClassModal);
+    if (adminEls.facultyForm) adminEls.facultyForm.addEventListener("submit", saveAdminFaculty);
+    if (adminEls.classForm) adminEls.classForm.addEventListener("submit", saveAdminClass);
+
+    if (adminEls.facultyTableBody) {
+        adminEls.facultyTableBody.addEventListener("click", (event) => {
+            const btn = event.target.closest("button[data-action]");
+            if (!btn) return;
+            const id = Number(btn.dataset.id);
+            const action = btn.dataset.action;
+            if (action === "edit") openAdminEditModal(id);
+            if (action === "delete") deleteAdminFaculty(id);
+        });
+    }
+
+    [adminEls.facultyModal, adminEls.classModal].forEach(modal => {
+        if (!modal) return;
+        modal.addEventListener("click", (event) => {
+            if (event.target === modal) modal.style.display = "none";
+        });
     });
+
+    loadAdminClasses();
+    loadAdminFaculty();
 }
 
 window.addEventListener('scroll', () => {
-    syncActiveNavWithScroll();
     updateScrollProgress();
 });
 
@@ -1069,7 +1502,12 @@ if (backToTopEl) {
     });
 }
 
-syncActiveNavWithScroll();
+// Initialize scroll progress check
+if (window.location.hash && document.querySelector(window.location.hash)) {
+    window.switchPanel(window.location.hash);
+} else {
+    window.switchPanel('#section-home');
+}
 updateScrollProgress();
 
 // ====== Scroll Reveal Animations ======
@@ -1104,7 +1542,7 @@ function openStudentModal(studentId) {
     document.getElementById('modalName').textContent = 'Loading...';
     document.getElementById('modalAiText').textContent = 'Generating AI recommendation...';
 
-    fetch(`/student_profile/${studentId}`)
+    apiFetch(`/student_profile/${studentId}`)
         .then(res => {
             if (!res.ok) throw new Error('Server returned ' + res.status);
             return res.json();
@@ -1292,7 +1730,7 @@ function renderHeatmap(studentId) {
     const container = document.getElementById('heatmapContent');
     container.innerHTML = '<em style="color: var(--text-muted);">Loading heatmap...</em>';
 
-    fetch(`/student_heatmap/${studentId}`)
+    apiFetch(`/student_heatmap/${studentId}`)
         .then(res => {
             if (!res.ok) throw new Error('Server returned ' + res.status);
             return res.json();
@@ -1322,9 +1760,9 @@ function renderHeatmap(studentId) {
                     else if (sub.total < 70) colorClass = 'hm-warning';
 
                     html += `
-                        <div class="heatmap-cell ${colorClass}" title="${sub.subject}: ${sub.grade || 'N/A'} (Marks: ${sub.total}, Internal: ${sub.internal}, External: ${sub.external})">
-                            <span class="hm-mark">${sub.grade || 'N/A'}</span>
-                            <span class="hm-subject">${sub.subject}</span>
+                        <div class="heatmap-cell ${colorClass}" title="${escapeHtml(sub.subject)}: ${escapeHtml(sub.grade || 'N/A')} (Marks: ${sub.total}, Internal: ${sub.internal}, External: ${sub.external})">
+                            <span class="hm-mark">${escapeHtml(sub.grade || 'N/A')}</span>
+                            <span class="hm-subject">${escapeHtml(sub.subject)}</span>
                         </div>
                     `;
                 });
@@ -1362,3 +1800,184 @@ document.addEventListener('keydown', (e) => {
 
 // ====== Dark/Light Mode Toggle ======
 // Load saved preference (handled by first declaration above)
+
+// ====== Upload Form Handler ======
+(function() {
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('excelFile');
+    const fileSelected = document.getElementById('fileSelected');
+    const fileName = document.getElementById('fileName');
+    const removeFile = document.getElementById('removeFile');
+    const sheetPreview = document.getElementById('sheetPreview');
+    const sheetList = document.getElementById('sheetList');
+    const uploadForm = document.getElementById('uploadForm');
+    const uploadStatus = document.getElementById('uploadStatus');
+    const statusContent = document.getElementById('statusContent');
+    const uploadBtn = document.getElementById('uploadBtn');
+
+    if (!dropZone) return;
+
+    // File drop handling
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            fileInput.files = files;
+            handleFileSelect(files[0]);
+        }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            handleFileSelect(e.target.files[0]);
+        }
+    });
+
+    removeFile.addEventListener('click', () => {
+        fileInput.value = '';
+        dropZone.style.display = 'flex';
+        fileSelected.style.display = 'none';
+        sheetPreview.style.display = 'none';
+    });
+
+    function handleFileSelect(file) {
+        const validTypes = [
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/vnd.ms-excel',
+            'text/csv'
+        ];
+        const extension = file.name.split('.').pop().toLowerCase();
+
+        if (!validTypes.includes(file.type) && !['xlsx', 'xls', 'csv'].includes(extension)) {
+            showToast('Please upload a valid Excel or CSV file', 'error');
+            return;
+        }
+
+        dropZone.style.display = 'none';
+        fileSelected.style.display = 'flex';
+        fileName.textContent = file.name;
+        if (window.lucide) window.lucide.createIcons();
+
+        // Show sheet preview for Excel files
+        if (extension === 'xlsx' || extension === 'xls') {
+            sheetPreview.style.display = 'block';
+            sheetList.innerHTML = '<p class="loading">Reading sheets...</p>';
+            if (window.lucide) window.lucide.createIcons();
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            fetch('/get_sheet_names', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.sheets) {
+                    sheetList.innerHTML = data.sheets.map(sheet => `
+                        <div class="sheet-item">
+                            <i data-lucide="file-spreadsheet"></i>
+                            <span>${sheet}</span>
+                        </div>
+                    `).join('');
+                    if (window.lucide) window.lucide.createIcons();
+                }
+            })
+            .catch(err => {
+                sheetList.innerHTML = '<p class="error">Could not read sheets</p>';
+            });
+        } else {
+            sheetList.innerHTML = `
+                <div class="sheet-item">
+                    <i data-lucide="file-text"></i>
+                    <span>CSV File (single sheet)</span>
+                </div>
+            `;
+            if (window.lucide) window.lucide.createIcons();
+        }
+    }
+
+    uploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const className = document.getElementById('className').value.trim();
+        const file = fileInput.files[0];
+
+        if (!className || !file) {
+            showToast('Please fill in all fields', 'error');
+            return;
+        }
+
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<i data-lucide="loader"></i> Processing...';
+        if (window.lucide) window.lucide.createIcons();
+
+        const formData = new FormData();
+        formData.append('className', className);
+        formData.append('file', file);
+
+        uploadStatus.style.display = 'block';
+        statusContent.innerHTML = '<p class="loading">Creating database and tables...</p>';
+        if (window.lucide) window.lucide.createIcons();
+
+        try {
+            const response = await fetch('/upload_excel', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                statusContent.innerHTML = `
+                    <div class="status-success">
+                        <i data-lucide="check-circle"></i>
+                        <div>
+                            <strong>Success!</strong>
+                            <p>Database <code>${data.db_name}</code> created with ${data.tables_created} tables</p>
+                            <p>${data.rows_inserted} rows inserted</p>
+                        </div>
+                    </div>
+                `;
+                showToast('Upload completed successfully!', 'success');
+            } else {
+                statusContent.innerHTML = `
+                    <div class="status-error">
+                        <i data-lucide="x-circle"></i>
+                        <div>
+                            <strong>Error</strong>
+                            <p>${data.error || 'Upload failed'}</p>
+                        </div>
+                    </div>
+                `;
+                showToast(data.error || 'Upload failed', 'error');
+            }
+        } catch (err) {
+            statusContent.innerHTML = `
+                <div class="status-error">
+                    <i data-lucide="x-circle"></i>
+                    <div>
+                        <strong>Error</strong>
+                        <p>${err.message}</p>
+                    </div>
+                </div>
+            `;
+            showToast('Upload failed: ' + err.message, 'error');
+        }
+
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = '<i data-lucide="database"></i> Create Database & Populate';
+        if (window.lucide) window.lucide.createIcons();
+    });
+})();
+

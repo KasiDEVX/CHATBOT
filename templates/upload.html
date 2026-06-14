@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload - Academic Intelligence</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=static_version) }}">
+</head>
+
+<body>
+
+    <div class="glow blob-blue"></div>
+    <div class="glow-2 blob-orange"></div>
+
+    <div class="layout">
+        <!-- Topbar -->
+        <header class="topbar" id="topbar">
+            <div class="brand">
+                <i data-lucide="layout-dashboard"></i>
+                <span>Faculty AI</span>
+            </div>
+
+            <nav class="nav-menu">
+                <a class="nav-item" href="{{ url_for('dashboard') }}">
+                    <i data-lucide="home"></i><span>Home</span>
+                </a>
+                <a class="nav-item active">
+                    <i data-lucide="upload"></i><span>Upload</span>
+                </a>
+                {% if is_admin %}
+                <a class="nav-item" href="{{ url_for('admin_page') }}">
+                    <i data-lucide="settings"></i><span>Admin</span>
+                </a>
+                {% endif %}
+            </nav>
+
+            <div class="topbar-right">
+                <div class="faculty-session">
+                    <div class="faculty-meta">
+                        <p class="faculty-name">{{ faculty_name }}</p>
+                        <p class="faculty-class">{{ class_name }}</p>
+                    </div>
+                    <form action="{{ url_for('logout') }}" method="post" style="margin: 0; display: flex;">
+                        <button type="submit" class="logout-btn" title="Logout">
+                            <i data-lucide="log-out"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main">
+            <div class="upload-container">
+                <div class="upload-card">
+                    <div class="upload-header">
+                        <i data-lucide="file-spreadsheet"></i>
+                        <h1>Upload Academic Data</h1>
+                        <p>Upload an Excel file with multiple sheets to populate class databases</p>
+                    </div>
+
+                    <form id="uploadForm" class="upload-form">
+                        <div class="form-group">
+                            <label for="className">Class Name</label>
+                            <input type="text" id="className" name="className" value="{{ class_name }}" readonly style="cursor: not-allowed; opacity: 0.7;">
+                            <small>Auto-assigned from your login. Contact admin to change.</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="excelFile">Excel File</label>
+                            <div class="file-drop-zone" id="dropZone">
+                                <i data-lucide="upload-cloud"></i>
+                                <p>Drag & drop your Excel file here</p>
+                                <span>or</span>
+                                <label for="excelFile" class="file-browse-btn">Browse Files</label>
+                                <input type="file" id="excelFile" name="excelFile" accept=".xlsx,.xls,.csv" required>
+                                <p class="file-info">Supports .xlsx, .xls, .csv</p>
+                            </div>
+                            <div class="file-selected" id="fileSelected" style="display: none;">
+                                <i data-lucide="file-check"></i>
+                                <span id="fileName"></span>
+                                <button type="button" class="file-remove" id="removeFile">
+                                    <i data-lucide="x"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="sheet-preview" id="sheetPreview" style="display: none;">
+                            <h3><i data-lucide="sheet"></i> Detected Sheets</h3>
+                            <div id="sheetList"></div>
+                        </div>
+
+                        <div class="upload-actions">
+                            <button type="submit" class="upload-btn" id="uploadBtn">
+                                <i data-lucide="database"></i>
+                                Upload & Populate
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="upload-status" id="uploadStatus" style="display: none;">
+                        <div class="status-header">
+                            <i data-lucide="info"></i>
+                            <span>Upload Status</span>
+                        </div>
+                        <div class="status-content" id="statusContent"></div>
+                    </div>
+                </div>
+
+                <div class="upload-info">
+                    <h3><i data-lucide="info"></i> Expected Format</h3>
+                    <p>Excel file should contain sheets for:</p>
+                    <ul>
+                        <li><strong>Sem 1 / Sem1</strong> → sem1_grades table</li>
+                        <li><strong>Sem 2 / Sem2</strong> → sem2_grades table</li>
+                        <li><strong>Sem 3 / Sem3</strong> → sem3_grades table</li>
+                        <li><strong>Attendance</strong> → attendance table</li>
+                        <li><strong>CGPA / Summary</strong> → cgpa_summary table</li>
+                    </ul>
+                    <p>Each sheet must have <strong>reg_no</strong> and <strong>student_name</strong> columns.</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+    <script>
+        lucide.createIcons();
+
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('excelFile');
+        const fileSelected = document.getElementById('fileSelected');
+        const fileName = document.getElementById('fileName');
+        const removeFile = document.getElementById('removeFile');
+        const sheetPreview = document.getElementById('sheetPreview');
+        const sheetList = document.getElementById('sheetList');
+        const uploadForm = document.getElementById('uploadForm');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const statusContent = document.getElementById('statusContent');
+        const uploadBtn = document.getElementById('uploadBtn');
+
+        // File drop handling
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        removeFile.addEventListener('click', () => {
+            fileInput.value = '';
+            dropZone.style.display = 'flex';
+            fileSelected.style.display = 'none';
+            sheetPreview.style.display = 'none';
+        });
+
+        function handleFileSelect(file) {
+            const validTypes = [
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'application/vnd.ms-excel',
+                'text/csv'
+            ];
+            const extension = file.name.split('.').pop().toLowerCase();
+
+            if (!validTypes.includes(file.type) && !['xlsx', 'xls', 'csv'].includes(extension)) {
+                showToast('Please upload a valid Excel or CSV file', 'error');
+                return;
+            }
+
+            dropZone.style.display = 'none';
+            fileSelected.style.display = 'flex';
+            fileName.textContent = file.name;
+            lucide.createIcons();
+
+            // Show sheet preview for Excel files
+            if (extension === 'xlsx' || extension === 'xls') {
+                sheetPreview.style.display = 'block';
+                sheetList.innerHTML = '<p class="loading">Reading sheets...</p>';
+                lucide.createIcons();
+
+                // Parse Excel to get sheet names
+                const formData = new FormData();
+                formData.append('file', file);
+
+                fetch('{{ url_for("get_sheet_names") }}', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.sheets) {
+                        sheetList.innerHTML = data.sheets.map(sheet => `
+                            <div class="sheet-item">
+                                <i data-lucide="file-spreadsheet"></i>
+                                <span>${sheet}</span>
+                            </div>
+                        `).join('');
+                        lucide.createIcons();
+                    }
+                })
+                .catch(err => {
+                    sheetList.innerHTML = '<p class="error">Could not read sheets</p>';
+                });
+            } else {
+                sheetList.innerHTML = `
+                    <div class="sheet-item">
+                        <i data-lucide="file-text"></i>
+                        <span>CSV File (single sheet)</span>
+                    </div>
+                `;
+                lucide.createIcons();
+            }
+        }
+
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const className = document.getElementById('className').value.trim();
+            const file = fileInput.files[0];
+
+            if (!className || !file) {
+                showToast('Please fill in all fields', 'error');
+                return;
+            }
+
+            uploadBtn.disabled = true;
+            uploadBtn.innerHTML = '<i data-lucide="loader"></i> Processing...';
+            lucide.createIcons();
+
+            const formData = new FormData();
+            formData.append('className', className);
+            formData.append('file', file);
+
+            uploadStatus.style.display = 'block';
+            statusContent.innerHTML = '<p class="loading">Uploading and populating tables...</p>';
+            lucide.createIcons();
+
+            try {
+                const response = await fetch('{{ url_for("upload_excel") }}', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusContent.innerHTML = `
+                        <div class="status-success">
+                            <i data-lucide="check-circle"></i>
+                            <div>
+                                <strong>Success!</strong>
+                                <p>Uploaded to <code>${data.db_name}</code> with ${data.tables_created} tables</p>
+                                <p>${data.rows_inserted} rows inserted/updated</p>
+                            </div>
+                        </div>
+                    `;
+                    showToast('Upload completed successfully!', 'success');
+                } else {
+                    statusContent.innerHTML = `
+                        <div class="status-error">
+                            <i data-lucide="x-circle"></i>
+                            <div>
+                                <strong>Error</strong>
+                                <p>${data.error || 'Upload failed'}</p>
+                            </div>
+                        </div>
+                    `;
+                    showToast(data.error || 'Upload failed', 'error');
+                }
+            } catch (err) {
+                statusContent.innerHTML = `
+                    <div class="status-error">
+                        <i data-lucide="x-circle"></i>
+                        <div>
+                            <strong>Error</strong>
+                            <p>${err.message}</p>
+                        </div>
+                    </div>
+                `;
+                showToast('Upload failed: ' + err.message, 'error');
+            }
+
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = '<i data-lucide="database"></i> Create Database & Populate';
+            lucide.createIcons();
+        });
+
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.innerHTML = `
+                <i data-lucide="${type === 'success' ? 'check-circle' : type === 'error' ? 'x-circle' : 'info'}"></i>
+                <span>${message}</span>
+            `;
+            document.getElementById('toastStack').appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => toast.remove(), 5000);
+        }
+    </script>
+
+    <style>
+        .upload-container {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .upload-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2.5rem;
+        }
+
+        .upload-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .upload-header i {
+            width: 48px;
+            height: 48px;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+
+        .upload-header h1 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-header p {
+            color: var(--text-muted);
+        }
+
+        .upload-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: var(--text);
+        }
+
+        .form-group small {
+            display: block;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            margin-top: 0.25rem;
+        }
+
+        .form-group input[type="text"] {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-family: inherit;
+            font-size: 1rem;
+        }
+
+        .form-group input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .file-drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .file-drop-zone:hover,
+        .file-drop-zone.drag-over {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .file-drop-zone i {
+            width: 40px;
+            height: 40px;
+            color: var(--text-muted);
+        }
+
+        .file-drop-zone p {
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .file-drop-zone span {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .file-browse-btn {
+            background: var(--primary);
+            color: white;
+            padding: 0.5rem 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+
+        .file-browse-btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .file-drop-zone input[type="file"] {
+            display: none;
+        }
+
+        .file-info {
+            font-size: 0.8rem !important;
+            margin-top: 0.5rem !important;
+        }
+
+        .file-selected {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--success);
+        }
+
+        .file-selected i {
+            color: var(--success);
+        }
+
+        .file-selected span {
+            flex: 1;
+            font-weight: 500;
+        }
+
+        .file-remove {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 0.25rem;
+        }
+
+        .file-remove:hover {
+            color: var(--danger);
+        }
+
+        .sheet-preview {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 1rem;
+        }
+
+        .sheet-preview h3 {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .sheet-preview h3 i {
+            width: 16px;
+            height: 16px;
+            color: var(--primary);
+        }
+
+        .sheet-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            background: var(--card-bg);
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .sheet-item i {
+            width: 16px;
+            height: 16px;
+            color: var(--primary);
+        }
+
+        .sheet-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .upload-actions {
+            margin-top: 1rem;
+        }
+
+        .upload-btn {
+            width: 100%;
+            padding: 1rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: background 0.2s;
+        }
+
+        .upload-btn:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+
+        .upload-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .upload-status {
+            margin-top: 1.5rem;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .status-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 1rem;
+            background: rgba(99, 102, 241, 0.1);
+            font-weight: 600;
+        }
+
+        .status-header i {
+            width: 18px;
+            height: 18px;
+            color: var(--primary);
+        }
+
+        .status-content {
+            padding: 1rem;
+        }
+
+        .status-content p {
+            margin: 0;
+        }
+
+        .status-content .loading {
+            color: var(--text-muted);
+        }
+
+        .status-success,
+        .status-error {
+            display: flex;
+            gap: 0.75rem;
+            padding: 1rem;
+            border-radius: 8px;
+        }
+
+        .status-success {
+            background: rgba(34, 197, 94, 0.1);
+            color: var(--success);
+        }
+
+        .status-error {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+        }
+
+        .status-success i,
+        .status-error i {
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .status-success div,
+        .status-error div {
+            color: var(--text);
+        }
+
+        .status-success strong,
+        .status-error strong {
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+
+        .status-success p,
+        .status-error p {
+            margin: 0;
+            font-size: 0.9rem;
+        }
+
+        .status-success code {
+            background: rgba(34, 197, 94, 0.2);
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85rem;
+        }
+
+        .upload-info {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            height: fit-content;
+        }
+
+        .upload-info h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .upload-info h3 i {
+            width: 18px;
+            height: 18px;
+            color: var(--primary);
+        }
+
+        .upload-info p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .upload-info ul {
+            list-style: none;
+            padding: 0;
+            margin-bottom: 1rem;
+        }
+
+        .upload-info li {
+            padding: 0.4rem 0;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .upload-info li strong {
+            color: var(--text);
+        }
+
+        .loading {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        .error {
+            color: var(--danger);
+        }
+
+        .toast {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem 1.5rem;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            animation: slideIn 0.3s ease;
+        }
+
+        .toast i {
+            width: 20px;
+            height: 20px;
+        }
+
+        .toast-success {
+            border-color: var(--success);
+        }
+
+        .toast-success i {
+            color: var(--success);
+        }
+
+        .toast-error {
+            border-color: var(--danger);
+        }
+
+        .toast-error i {
+            color: var(--danger);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .upload-container {
+                grid-template-columns: 1fr;
+            }
+
+            .upload-info {
+                order: -1;
+            }
+        }
+    </style>
+
+</body>
+
+</html>
